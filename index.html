@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ticket Helper</title>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #121212;
+      color: white;
+      padding: 20px;
+    }
+    .box {
+      max-width: 500px;
+      margin: auto;
+      background: #1e1e1e;
+      padding: 20px;
+      border-radius: 12px;
+    }
+    input, textarea, button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 10px;
+      border-radius: 6px;
+      border: none;
+      font-size: 15px;
+    }
+    button {
+      background: #007bff;
+      color: white;
+      cursor: pointer;
+    }
+    .template {
+      background: #2a2a2a;
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+    .tag {
+      background: #555;
+      padding: 4px 8px;
+      border-radius: 6px;
+      margin-right: 5px;
+      font-size: 12px;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+
+<div class="box" id="authBox">
+  <h2>🔐 Вхід / Реєстрація</h2>
+  <input type="email" id="email" placeholder="Email">
+  <input type="password" id="password" placeholder="Пароль">
+  <button onclick="register()">Реєстрація</button>
+  <button onclick="login()">Вхід</button>
+</div>
+
+<div class="box" id="appBox" style="display:none;">
+  <h2>🎧 Ticket Helper</h2>
+  <button onclick="logout()">Вийти</button>
+
+  <input id="title" placeholder="Назва шаблону">
+  <textarea id="text" placeholder="Текст відповіді..."></textarea>
+  <input id="tags" placeholder="Теги (через кому)">
+
+  <button onclick="addTemplate()">➕ Додати шаблон</button>
+  <div id="list"></div>
+</div>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "ВСТАВ-СЮДИ",
+    authDomain: "ВСТАВ-СЮДИ",
+    projectId: "ВСТАВ-СЮДИ",
+    storageBucket: "ВСТАВ-СЮДИ",
+    messagingSenderId: "ВСТАВ-СЮДИ",
+    appId: "ВСТАВ-СЮДИ"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  let uid = null;
+
+  function register() {
+    auth.createUserWithEmailAndPassword(
+      email.value,
+      password.value
+    ).catch(e => alert(e.message));
+  }
+
+  function login() {
+    auth.signInWithEmailAndPassword(
+      email.value,
+      password.value
+    ).catch(e => alert(e.message));
+  }
+
+  function logout() {
+    auth.signOut();
+  }
+
+  auth.onAuthStateChanged(user => {
+    if (user) {
+      uid = user.uid;
+      authBox.style.display = "none";
+      appBox.style.display = "block";
+      loadTemplates();
+    } else {
+      uid = null;
+      authBox.style.display = "block";
+      appBox.style.display = "none";
+    }
+  });
+
+  async function addTemplate() {
+    await db.collection("users").doc(uid)
+      .collection("templates")
+      .add({
+        title: title.value,
+        text: text.value,
+        tags: tags.value.split(",").map(t => t.trim()),
+        created: new Date()
+      });
+
+    title.value = "";
+    text.value = "";
+    tags.value = "";
+    loadTemplates();
+  }
+
+  async function loadTemplates() {
+    const list = document.getElementById("list");
+    list.innerHTML = "";
+
+    const snap = await db.collection("users")
+      .doc(uid)
+      .collection("templates")
+      .orderBy("created", "desc")
+      .get();
+
+    snap.forEach(doc => {
+      const t = doc.data();
+      list.innerHTML += `
+        <div class="template">
+          <b>${t.title}</b>
+          <p>${t.text}</p>
+          ${t.tags.map(tag => `<span class="tag">${tag}</span>`).join("")}
+        </div>
+      `;
+    });
+  }
+</script>
+
+</body>
+</html>
